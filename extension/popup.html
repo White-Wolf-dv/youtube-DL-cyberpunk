@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="dark" data-fx="on">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PULSEFETCH // NC-DL HUD</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <!-- GPU Ambient Layers -->
+    <div class="hud-grid" aria-hidden="true"></div>
+    <div class="hud-scanlines" aria-hidden="true"></div>
+    <div id="sandy-sweep" class="sandy-sweep" aria-hidden="true"></div>
+
+    <div class="app">
+      <!-- Hazard Top Stripe -->
+      <div class="hazard-stripe" aria-hidden="true"></div>
+
+      <!-- Tactical Header -->
+      <header class="header">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter">
+              <path d="M12 3v12"></path>
+              <path d="m7 10 5 5 5-5"></path>
+              <path d="M4 20h16"></path>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <div class="brand-row">
+              <span class="sys-tag ltr">SYS // NC-DL</span>
+              <span id="status-pill" class="status-pill checking">بررسی اتصال...</span>
+            </div>
+            <h1 id="brand-title" class="brand-name ltr" data-text="PULSEFETCH">PULSEFETCH</h1>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-fx" class="icon-btn fx-active" title="Sandevistan FX (انیمیشن)" aria-label="تغییر افکت حرکتی" aria-pressed="true">
+            <span class="mini-code ltr">FX</span>
+          </button>
+          <button id="btn-folder" class="icon-btn" title="باز کردن پوشه دانلود" aria-label="باز کردن پوشه دانلود">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter">
+              <path d="M3 6h6l2 2h10v11H3z"></path>
+            </svg>
+          </button>
+          <button id="btn-settings" class="icon-btn" title="تنظیمات" aria-label="تنظیمات">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter">
+              <polygon points="12 2 19 6 19 14 12 22 5 14 5 6"></polygon>
+              <rect x="9.5" y="9.5" width="5" height="5"></rect>
+            </svg>
+          </button>
+          <button id="btn-theme" class="icon-btn" title="تغییر تم (Night City / Corp Light)" aria-label="تغییر تم">
+            <svg id="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="square" stroke-linejoin="miter">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Settings Drawer -->
+      <section id="settings-panel" class="settings-panel hidden">
+        <div class="panel-eyebrow">
+          <span class="mono-code ltr">CFG-01</span>
+          <span>مسیر ذخیره خروجی</span>
+        </div>
+        <div class="input-row">
+          <input id="input-download-dir" class="text-input ltr" type="text" placeholder="C:\Users\...\Downloads\PulseFetch" />
+          <button id="btn-save-settings" class="btn-primary btn-sm" type="button">ثبت</button>
+        </div>
+        <div class="settings-hint">
+          اندپوینت محلی: <code class="ltr">127.0.0.1:47821</code> · خروجی <code class="ltr">MP4</code> به‌صورت پیش‌فرض سازگار با <code class="ltr">Windows Media Player</code> (<code class="ltr">H.264/AAC</code>) است.
+        </div>
+      </section>
+
+      <!-- Offline Banner -->
+      <section id="offline-banner" class="offline-card hidden">
+        <div class="offline-head">
+          <span class="mono-code ltr">ERR // LINK DOWN</span>
+          <span class="offline-title">سرور همراه قطع است</span>
+        </div>
+        <p class="offline-desc">
+          برای استخراج واقعی <code class="ltr">1080p/4K</code> و صوت <code class="ltr">MP3/FLAC</code>، فایل
+          <code class="ltr">server\start_server.bat</code> را اجرا کنید.
+        </p>
+        <button id="btn-retry-health" class="btn-primary btn-sm" type="button">اتصال مجدد</button>
+      </section>
+
+      <!-- Manual URL Bar -->
+      <form id="url-form" class="url-bar">
+        <input
+          id="url-input"
+          class="text-input ltr"
+          type="url"
+          placeholder="https://www.youtube.com/watch?v=..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="btn-inspect" class="btn-hazard btn-sm" type="submit">اسکن</button>
+      </form>
+
+      <!-- Toast Notification with GPU Drain Bar -->
+      <div id="toast" class="toast hidden" role="status" aria-live="polite">
+        <span id="toast-text"></span>
+        <div class="toast-bar" aria-hidden="true"></div>
+      </div>
+
+      <!-- Numbered Tactical Navigation -->
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="video" role="tab" aria-selected="true">
+          <span class="tab-idx ltr">01</span>
+          <span>ویدیو</span>
+        </button>
+        <button class="tab" data-tab="audio" role="tab" aria-selected="false">
+          <span class="tab-idx ltr">02</span>
+          <span>صوت</span>
+        </button>
+        <button class="tab" data-tab="queue" role="tab" aria-selected="false">
+          <span class="tab-idx ltr">03</span>
+          <span>صف</span>
+          <span id="queue-badge" class="badge hidden">0</span>
+        </button>
+      </nav>
+
+      <!-- Main HUD Content -->
+      <main class="content">
+        <!-- Video Hero Telemetry Card -->
+        <section id="video-hero" class="hero hidden">
+          <div class="thumb-wrap">
+            <img id="hero-thumb" class="hero-thumb" alt="" />
+            <span id="hero-duration" class="duration-chip ltr">00:00</span>
+          </div>
+          <div class="hero-info">
+            <div id="hero-title" class="hero-title"></div>
+            <div class="hero-meta">
+              <span id="hero-channel" class="hero-channel"></span>
+              <span id="ffmpeg-chip" class="mini-chip ltr">FF-CHK</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Loading State -->
+        <section id="loading-state" class="state-box hidden">
+          <div class="spinner"></div>
+          <span class="state-code ltr">SCANNING STREAM MATRIX...</span>
+          <span class="empty-desc">در حال دریافت مشخصات و کیفیت‌ها از یوتیوب</span>
+        </section>
+
+        <!-- Empty State -->
+        <section id="empty-state" class="state-box hidden">
+          <span class="state-code ltr">NO TARGET LOCKED</span>
+          <span class="empty-title">لینک یوتیوب شناسایی نشد</span>
+          <span class="empty-desc">یک ویدیو باز کنید یا آدرس آن را در نوار بالا اسکن کنید.</span>
+        </section>
+
+        <!-- Tab 01: Video -->
+        <section id="panel-video" class="tab-panel">
+          <div class="toolbar">
+            <div class="segmented-mini" id="container-picker">
+              <button type="button" class="mini-seg active" data-container="mp4" title="سازگار با Windows Media Player (H.264/AAC)">MP4</button>
+              <button type="button" class="mini-seg" data-container="mkv" title="کیفیت خام بدون تبدیل">MKV</button>
+              <button type="button" class="mini-seg" data-container="webm" title="VP9/AV1 + Opus">WEBM</button>
+            </div>
+            <select id="subtitle-select" class="select-input" title="زیرنویس همراه ویدیو">
+              <option value="">بدون زیرنویس</option>
+            </select>
+          </div>
+          <div class="compat-strip">
+            <span class="mono-code ltr">WMP-SAFE</span>
+            <span id="container-hint">کانتینر MP4 به‌صورت خودکار با H.264/AAC سازگار می‌شود.</span>
+          </div>
+          <div id="video-list" class="format-list"></div>
+        </section>
+
+        <!-- Tab 02: Audio -->
+        <section id="panel-audio" class="tab-panel hidden">
+          <div class="toolbar">
+            <label class="toggle-label">
+              <input id="chk-thumbnail" type="checkbox" checked />
+              <span>درج کاور ویدیو روی فایل صوتی</span>
+            </label>
+            <span class="mono-code ltr">AUD-DSP</span>
+          </div>
+          <div id="audio-list" class="format-list"></div>
+        </section>
+
+        <!-- Tab 03: Queue -->
+        <section id="panel-queue" class="tab-panel hidden">
+          <div class="toolbar">
+            <span id="queue-summary" class="toolbar-note">در حال بارگذاری...</span>
+            <button id="btn-clear-done" class="link-btn" type="button">پاکسازی تاریخچه</button>
+          </div>
+          <div id="queue-list" class="queue-list"></div>
+        </section>
+      </main>
+
+      <!-- Bottom Telemetry Footer -->
+      <footer class="hud-footer">
+        <span class="mono-code ltr">NON-DRM ONLY</span>
+        <span class="footer-sep">//</span>
+        <span class="mono-code ltr" id="footer-mode">NIGHT CITY</span>
+        <span class="footer-sep">//</span>
+        <span class="mono-code ltr">127.0.0.1</span>
+      </footer>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

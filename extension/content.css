@@ -1,0 +1,74 @@
+/* Edgerunners Tactical HUD styles for YouTube Watch & Shorts injected button */
+.pf-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 15px;
+  margin-inline-start: 8px;
+  border: 1px solid #07080d;
+  background: #fcee0a;
+  color: #07080d;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
+  font-family: "Bahnschrift", "Segoe UI", Tahoma, sans-serif;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 0 14px rgba(252, 238, 10, 0.28);
+  border-inline-start: 3px solid #00f0ff;
+  transition: transform 0.14s cubic-bezier(0.22, 1.35, 0.36, 1), background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.pf-action-btn:hover {
+  background: #00f0ff;
+  color: #041014;
+  border-inline-start-color: #ff2a5f;
+  transform: translate3d(0, -1px, 0);
+  box-shadow: 0 0 18px rgba(0, 240, 255, 0.42);
+}
+
+.pf-action-btn:active {
+  transform: translate3d(0, 0, 0);
+}
+
+.pf-action-btn svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.pf-shorts-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  margin: 8px auto;
+  border: 1px solid #07080d;
+  background: #fcee0a;
+  color: #07080d;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(252, 238, 10, 0.35);
+  transition: transform 0.14s cubic-bezier(0.22, 1.35, 0.36, 1), background 0.14s ease;
+}
+
+.pf-shorts-btn:hover {
+  background: #00f0ff;
+  transform: scale(1.06);
+}
+
+.pf-shorts-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+#pf-modal-host {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  pointer-events: auto;
+}
