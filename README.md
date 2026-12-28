@@ -50,23 +50,6 @@ Ready-to-play progressive video streams and native audio tracks (`M4A` / `WEBM-O
 - **GPU-Composited 60–144Hz Motion:** Chamfered 45° polygon geometry (`clip-path`), drifting grid, CRT scanlines, **Sandevistan sweep**, title glitch, **20-bar segmented VU progress meter**, manual `FX` toggle, and `prefers-reduced-motion` support.
 - **Zero External Requests:** Local-first typography, pure vector SVG icons, and an isolated `Shadow DOM` modal injected cleanly onto YouTube Watch & Shorts pages.
 
----
-
-## 📸 Screenshots
-
-<div align="center">
-
-| Extension Popup (`Night City`) | YouTube Quick-Extract Modal |
-| :---: | :---: |
-| *Screenshot placeholder: `doc/popup-night-city.png`* | *Screenshot placeholder: `doc/youtube-modal.png`* |
-
-| Chrome Side Panel (`Corp Light`) | Download Queue & VU Progress |
-| :---: | :---: |
-| *Screenshot placeholder: `doc/sidepanel-corp-light.png`* | *Screenshot placeholder: `doc/queue-vu-meter.png`* |
-
-</div>
-
-> Screenshots are ready to be placed under `doc/` and linked above once captured.
 
 ---
 
