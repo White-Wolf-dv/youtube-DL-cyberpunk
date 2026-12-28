@@ -8,9 +8,43 @@ import {
 const JOBS_KEY = "pf_standalone_jobs_v3";
 const POLL_ALARM = "pf-download-poll";
 const MAX_HISTORY = 60;
+const DNR_RULE_ID = 1001;
 
 let pollTimer = null;
 let offscreenCreating = null;
+
+// Chrome attaches `Origin: chrome-extension://<id>` to extension POSTs, which YouTube's
+// public InnerTube endpoint rejects with HTTP 403. Remove it strictly for this extension's
+// own requests to /youtubei/v1/player (never touches normal web traffic).
+async function ensureInnerTubeHeaderRule() {
+  if (!chrome.declarativeNetRequest || !chrome.declarativeNetRequest.updateSessionRules) return;
+  try {
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [DNR_RULE_ID],
+      addRules: [
+        {
+          id: DNR_RULE_ID,
+          priority: 1,
+          action: {
+            type: "modifyHeaders",
+            requestHeaders: [
+              { header: "Origin", operation: "remove" },
+            ],
+          },
+          condition: {
+            urlFilter: "||www.youtube.com/youtubei/v1/player",
+            initiatorDomains: [chrome.runtime.id],
+            resourceTypes: ["xmlhttprequest", "other"],
+          },
+        },
+      ],
+    });
+  } catch (err) {
+    console.warn("[PulseFetch] DNR session rule failed:", err);
+  }
+}
+
+ensureInnerTubeHeaderRule();
 
 // Map chrome.downloads ID -> jobId for live progress tracking.
 const downloadIdToJobId = new Map();
@@ -119,6 +153,7 @@ async function readPagePlayerResponse(tabId, expectedVideoId) {
 }
 
 async function inspectUrl(rawUrl, tabId = null, forceRefresh = false) {
+  await ensureInnerTubeHeaderRule();
   const videoId = extractVideoId(rawUrl);
   let pageResp = null;
 
@@ -495,6 +530,7 @@ chrome.downloads.onChanged.addListener(() => {
 });
 
 chrome.runtime.onInstalled.addListener(() => {
+  ensureInnerTubeHeaderRule();
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: "pf-root",

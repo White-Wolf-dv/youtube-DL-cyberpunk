@@ -157,6 +157,7 @@ flowchart LR
 | `offscreen` | Host the local `ffmpeg.wasm` worker safely outside the Service Worker lifecycle |
 | `alarms`, `notifications` | Reliable MV3 background progress polling and download completion alerts |
 | `contextMenus`, `sidePanel` | Right-click quick actions and persistent Side Panel UI |
+| `declarativeNetRequestWithHostAccess` | Omits the extension's `Origin` header strictly on its own `/youtubei/v1/player` requests so YouTube returns all adaptive qualities instead of `HTTP 403` |
 | `host_permissions` | Strictly scoped to `youtube.com`, `m.youtube.com`, `music.youtube.com`, `youtu.be`, `*.googlevideo.com`, `i.ytimg.com` |
 | **CSP** | `script-src 'self' 'wasm-unsafe-eval'; object-src 'self';` (no remote scripts, no `eval`, no CDN) |
 
