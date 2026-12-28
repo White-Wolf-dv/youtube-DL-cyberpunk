@@ -30,7 +30,7 @@ Ready-to-play progressive video streams and native audio tracks (`M4A` / `WEBM-O
 
 ---
 
-## ✨ Key Features
+## ✨ Key Features.
 
 ### ⚡ Zero-App Browser-Only Engine
 - **100% Standalone MV3:** Runs purely inside Chromium-based browsers — no companion app, no localhost server, no background scripts to run manually.
