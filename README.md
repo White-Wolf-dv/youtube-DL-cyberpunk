@@ -8,7 +8,7 @@
 Pure browser extension · Offline bundled <code>ffmpeg.wasm</code> · Side Panel &amp; Cyberpunk: Edgerunners Tactical HUD</p>
 
 <p>
-  <img src="https://img.shields.io/badge/Version-3.0.0-fcee0a?style=for-the-badge&labelColor=07080d" alt="Version 3.0.0" />
+  <img src="https://img.shields.io/badge/Version-3.1.0-fcee0a?style=for-the-badge&labelColor=07080d" alt="Version 3.0.0" />
   <img src="https://img.shields.io/badge/Chrome-Manifest_V3-00ff9f?style=for-the-badge&labelColor=07080d" alt="Chrome Manifest V3" />
   <img src="https://img.shields.io/badge/Engine-ffmpeg.wasm_0.12-00f0ff?style=for-the-badge&labelColor=07080d" alt="ffmpeg.wasm 0.12" />
   <img src="https://img.shields.io/badge/License-MIT-ff2a5f?style=for-the-badge&labelColor=07080d" alt="MIT License" />
