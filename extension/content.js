@@ -2,9 +2,11 @@
   "use strict";
 
   const BTN_ID = "pulsefetch-inline-btn";
+  const SHORTS_BTN_ID = "pulsefetch-inline-btn-shorts";
   const HOST_ID = "pf-modal-host";
 
   let modalHost = null;
+  let activeEscHandler = null;
   let injectTimer = null;
 
   function createDownloadSvg() {
@@ -43,6 +45,10 @@
   }
 
   function closeModal() {
+    if (activeEscHandler) {
+      window.removeEventListener("keydown", activeEscHandler);
+      activeEscHandler = null;
+    }
     if (modalHost) {
       modalHost.remove();
       modalHost = null;
@@ -94,8 +100,8 @@
       }
       .card {
         width: 100%;
-        max-width: 460px;
-        max-height: 84vh;
+        max-width: 480px;
+        max-height: 86vh;
         display: flex;
         flex-direction: column;
         background: #0e121a;
@@ -120,11 +126,7 @@
         background: #0a0c12;
         border-bottom: 2px solid #fcee0a;
       }
-      .brand-wrap {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-      }
+      .brand-wrap { display: flex; flex-direction: column; gap: 2px; }
       .eyebrow {
         font-family: "Cascadia Mono", Consolas, monospace;
         font-size: 9.5px;
@@ -141,6 +143,19 @@
         letter-spacing: 0.06em;
         color: #fcee0a;
       }
+      .head-actions { display: flex; align-items: center; gap: 6px; }
+      .pill-btn {
+        height: 28px;
+        padding: 0 10px;
+        border: 1px solid #00f0ff;
+        background: rgba(0, 240, 255, 0.12);
+        color: #00f0ff;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+      }
+      .pill-btn:hover { background: #00f0ff; color: #041014; }
       .close-btn {
         width: 28px;
         height: 28px;
@@ -153,13 +168,7 @@
         line-height: 1;
       }
       .close-btn:hover { color: #07080d; background: #ff2a5f; border-color: #ff2a5f; }
-      .body {
-        padding: 14px 15px;
-        overflow-y: auto;
-        display: flex;
-        flex-direction: column;
-        gap: 11px;
-      }
+      .body { padding: 14px 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
       .video-title {
         font-size: 13px;
         font-weight: 700;
@@ -167,6 +176,30 @@
         color: #ffffff;
         border-inline-start: 3px solid #fcee0a;
         padding-inline-start: 9px;
+      }
+      .controls-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .seg-group { display: inline-flex; gap: 4px; }
+      .seg {
+        height: 26px;
+        padding: 0 9px;
+        border: 1px solid #2b3549;
+        background: #141a25;
+        color: #98a6bb;
+        font-family: "Cascadia Mono", Consolas, monospace;
+        font-size: 10px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      .seg.active { background: #fcee0a; color: #07080d; border-color: #fcee0a; }
+      .sub-select {
+        flex: 1;
+        max-width: 210px;
+        height: 26px;
+        background: #141a25;
+        color: #f3f6fb;
+        border: 1px solid #2b3549;
+        padding: 0 6px;
+        font-size: 11px;
       }
       .section-label {
         font-family: "Cascadia Mono", Consolas, "Segoe UI", Tahoma, monospace;
@@ -176,11 +209,7 @@
         letter-spacing: 0.04em;
         margin-top: 2px;
       }
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 7px;
-      }
+      .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
       .item {
         display: flex;
         align-items: center;
@@ -198,27 +227,10 @@
         text-align: left;
         transition: transform 140ms cubic-bezier(0.22, 1.35, 0.36, 1), border-color 140ms ease, background 140ms ease;
       }
-      .item:hover {
-        border-color: #fcee0a;
-        border-left-color: #fcee0a;
-        background: #1c2433;
-        transform: translate3d(0, -1px, 0);
-      }
-      .item:disabled {
-        opacity: 0.42;
-        cursor: not-allowed;
-      }
-      .item strong {
-        font-family: "Bahnschrift", "Segoe UI", sans-serif;
-        font-weight: 800;
-        font-size: 13px;
-        color: #fcee0a;
-      }
-      .meta {
-        font-family: "Cascadia Mono", Consolas, monospace;
-        font-size: 9.8px;
-        color: #98a6bb;
-      }
+      .item:hover { border-color: #fcee0a; border-left-color: #fcee0a; background: #1c2433; transform: translate3d(0, -1px, 0); }
+      .item:disabled { opacity: 0.42; cursor: not-allowed; }
+      .item strong { font-family: "Bahnschrift", "Segoe UI", sans-serif; font-weight: 800; font-size: 13px; color: #fcee0a; }
+      .meta { font-family: "Cascadia Mono", Consolas, monospace; font-size: 9.8px; color: #98a6bb; }
       .status {
         padding: 11px 12px;
         clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
@@ -239,6 +251,8 @@
   async function openQuickModal() {
     closeModal();
     const currentUrl = location.href;
+    let selectedContainer = "mp4";
+
     modalHost = document.createElement("div");
     modalHost.id = HOST_ID;
     const shadow = modalHost.attachShadow({ mode: "open" });
@@ -253,57 +267,86 @@
     const header = el("div", "header");
     const brandWrap = el("div", "brand-wrap");
     brandWrap.append(
-      el("span", "eyebrow", "NC-DL // QUICK EXTRACT"),
+      el("span", "eyebrow", "PURE CHROME // ZERO-SERVER"),
       el("span", "brand", "PULSEFETCH")
     );
+    const headActions = el("div", "head-actions");
+    const openHubBtn = el("button", "pill-btn", "پنل کناری");
+    openHubBtn.type = "button";
+    openHubBtn.addEventListener("click", () => {
+      sendMsg({ type: "PF_OPEN_SIDEPANEL" });
+      closeModal();
+    });
     const closeBtn = el("button", "close-btn", "×");
     closeBtn.setAttribute("aria-label", "بستن");
     closeBtn.addEventListener("click", closeModal);
-    header.append(brandWrap, closeBtn);
+    headActions.append(openHubBtn, closeBtn);
+    header.append(brandWrap, headActions);
 
     const body = el("div", "body");
-    body.appendChild(el("div", "status", "در حال اسکن ماتریس کیفیت‌ها..."));
+    body.appendChild(el("div", "status", "در حال اسکن کیفیت‌ها داخل کروم..."));
     card.append(el("div", "hazard"), header, body);
     backdrop.appendChild(card);
     shadow.appendChild(backdrop);
     document.documentElement.appendChild(modalHost);
 
-    const onEsc = (e) => {
-      if (e.key === "Escape") {
-        closeModal();
-        window.removeEventListener("keydown", onEsc);
-      }
+    activeEscHandler = (e) => {
+      if (e.key === "Escape") closeModal();
     };
-    window.addEventListener("keydown", onEsc);
+    window.addEventListener("keydown", activeEscHandler);
 
     const res = await sendMsg({ type: "PF_FORMATS", url: currentUrl });
     body.replaceChildren();
     if (!res.ok) {
-      body.appendChild(el("div", "status err", res.error || "خطا در ارتباط با سرور محلی."));
+      body.appendChild(el("div", "status err", res.error || "خطا در دریافت کیفیت‌ها."));
       return;
     }
 
     const info = res.data.data;
     body.appendChild(el("div", "video-title", info.title));
 
-    const startDownload = async (mode, formatId, container = "mp4") => {
-      const feedback = el("div", "status", "در حال ثبت در صف استخراج...");
+    const controlsRow = el("div", "controls-row");
+    const segGroup = el("div", "seg-group");
+    const containerBtns = ["mp4", "mkv", "webm"].map((c) => {
+      const b = el("button", `seg ${c === selectedContainer ? "active" : ""}`, c.toUpperCase());
+      b.type = "button";
+      b.addEventListener("click", () => {
+        selectedContainer = c;
+        containerBtns.forEach((other) => other.classList.toggle("active", other === b));
+      });
+      segGroup.appendChild(b);
+      return b;
+    });
+
+    const subSelect = el("select", "sub-select");
+    const noneOpt = el("option", "", "بدون زیرنویس");
+    noneOpt.value = "";
+    subSelect.appendChild(noneOpt);
+    for (const sub of info.subtitles || []) {
+      const opt = el("option", "", sub.auto ? `${sub.label} (خودکار)` : sub.label);
+      opt.value = sub.code;
+      subSelect.appendChild(opt);
+    }
+    controlsRow.append(segGroup, subSelect);
+    body.appendChild(controlsRow);
+
+    const startDownload = async (mode, formatId) => {
+      const feedback = el("div", "status", "در حال شروع دانلود داخل کروم...");
       body.prepend(feedback);
       const dlRes = await sendMsg({
         type: "PF_DOWNLOAD",
         payload: {
           url: info.url,
+          info,
           mode,
           format_id: formatId,
-          container,
-          title: info.title,
-          thumbnail: info.thumbnail,
-          embed_thumbnail: true,
+          container: selectedContainer,
+          subtitle_lang: mode === "video" ? subSelect.value || null : null,
         },
       });
       if (dlRes.ok) {
         feedback.className = "status ok";
-        feedback.textContent = "به صف اضافه شد! پیشرفت را از آیکون PulseFetch ببینید.";
+        feedback.textContent = "دانلود داخل کروم آغاز شد! پیشرفت را از آیکون یا پنل کناری ببینید.";
         setTimeout(closeModal, 1400);
       } else {
         feedback.className = "status err";
@@ -311,17 +354,19 @@
       }
     };
 
-    body.appendChild(el("div", "section-label", "01 // VIDEO — MP4 (WMP-SAFE H.264/AAC)"));
+    body.appendChild(el("div", "section-label", "01 // VIDEO (DIRECT / WASM)"));
     const vGrid = el("div", "grid");
     for (const fmt of info.video_formats || []) {
       const btn = el("button", "item");
+      btn.type = "button";
       const left = el("div");
       const titleText = fmt.fps >= 50 ? `${fmt.label}${fmt.fps}` : fmt.label;
       left.append(el("strong", "", titleText));
-      const sub = [fmt.tier, fmt.hdr ? "HDR" : ""].filter(Boolean).join(" · ");
-      if (sub) left.append(el("div", "meta", sub));
+      const modeTag = fmt.is_progressive ? "DIRECT" : "WASM";
+      const sub = [fmt.tier, modeTag, fmt.codec || ""].filter(Boolean).join(" · ");
+      left.append(el("div", "meta", sub));
       btn.append(left, el("span", "meta", formatBytes(fmt.filesize_bytes)));
-      btn.addEventListener("click", () => startDownload("video", fmt.id, "mp4"));
+      btn.addEventListener("click", () => startDownload("video", fmt.id));
       vGrid.appendChild(btn);
     }
     body.appendChild(vGrid);
@@ -330,10 +375,11 @@
     const aGrid = el("div", "grid");
     for (const fmt of info.audio_formats || []) {
       const btn = el("button", "item");
+      btn.type = "button";
       btn.disabled = !fmt.available;
       const left = el("div");
       left.append(el("strong", "", fmt.ext.toUpperCase()));
-      left.append(el("div", "meta", `${fmt.abr} kbps`));
+      left.append(el("div", "meta", `${fmt.abr}k · ${fmt.needs_ffmpeg ? "WASM" : "DIRECT"}`));
       btn.append(left, el("span", "meta", formatBytes(fmt.filesize_bytes)));
       btn.addEventListener("click", () => startDownload("audio", fmt.id));
       aGrid.appendChild(btn);
@@ -343,17 +389,18 @@
 
   function injectButton() {
     if (isWatchPage()) {
+      if (document.getElementById(BTN_ID)) return;
       const container =
         document.querySelector("ytd-watch-metadata #actions #top-level-buttons-computed") ||
         document.querySelector("#actions-inner #top-level-buttons-computed") ||
         document.querySelector("#top-level-buttons-computed");
-      if (!container || document.getElementById(BTN_ID)) return;
+      if (!container) return;
 
       const btn = document.createElement("button");
       btn.id = BTN_ID;
       btn.type = "button";
       btn.className = "pf-action-btn";
-      btn.title = "دانلود سریع با PulseFetch HUD";
+      btn.title = "دانلود مستقیم داخل کروم با PulseFetch";
       btn.append(createDownloadSvg(), el("span", "", "دانلود"));
       btn.addEventListener("click", (e) => {
         e.preventDefault();
@@ -366,13 +413,13 @@
 
     if (isShortsPage()) {
       const activeReel = document.querySelector("ytd-reel-video-renderer[is-active] #actions");
-      if (!activeReel || activeReel.querySelector(`#${BTN_ID}-shorts`)) return;
+      if (!activeReel || activeReel.querySelector(`#${SHORTS_BTN_ID}`)) return;
 
       const btn = document.createElement("button");
-      btn.id = `${BTN_ID}-shorts`;
+      btn.id = SHORTS_BTN_ID;
       btn.type = "button";
       btn.className = "pf-shorts-btn";
-      btn.title = "دانلود این Short با PulseFetch HUD";
+      btn.title = "دانلود این Short داخل کروم با PulseFetch";
       btn.appendChild(createDownloadSvg());
       btn.addEventListener("click", (e) => {
         e.preventDefault();
@@ -392,8 +439,13 @@
   window.addEventListener("popstate", scheduleInject);
 
   const observer = new MutationObserver(() => {
-    if ((isWatchPage() && !document.getElementById(BTN_ID)) || isShortsPage()) {
+    if (isWatchPage() && !document.getElementById(BTN_ID)) {
       scheduleInject();
+    } else if (isShortsPage()) {
+      const activeReel = document.querySelector("ytd-reel-video-renderer[is-active] #actions");
+      if (activeReel && !activeReel.querySelector(`#${SHORTS_BTN_ID}`)) {
+        scheduleInject();
+      }
     }
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });

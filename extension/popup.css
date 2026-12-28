@@ -1229,3 +1229,72 @@ html[data-theme="light"] .tiny-btn:hover {
     animation: none !important;
   }
 }
+
+/* === v2.0 Zero-Terminal, Side Panel & Accessibility Upgrades === */
+html.is-sidepanel,
+html.is-sidepanel body {
+  width: 100%;
+  min-width: 340px;
+  height: 100vh;
+  max-height: none;
+}
+
+html.is-sidepanel .app {
+  max-height: none;
+  height: 100vh;
+}
+
+.btn-ghost {
+  height: 33px;
+  padding: 0 10px;
+  clip-path: var(--cut-sm);
+  border: 1px solid var(--line);
+  background: var(--panel-elev);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--cyan);
+  color: var(--cyan);
+}
+
+.btn-ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.offline-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.queue-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.muted-link {
+  color: var(--cyan);
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: -2px;
+}
+
+.job-card.paused {
+  border-inline-start-color: var(--yellow);
+}
+
+.progress-fill.paused {
+  background: var(--yellow);
+}
