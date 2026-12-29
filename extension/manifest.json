@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "PulseFetch — دانلودر مستقل یوتیوب",
-  "version": "3.0.0",
-  "description": "دانلود مستقیم ویدیو (تا 4K/8K) و صوت (MP3/M4A/OPUS/FLAC/WAV) از یوتیوب ۱۰۰٪ داخل کروم — بدون نیاز به هیچ برنامه جانبی.",
+  "version": "3.1.0",
+  "description": "دانلود مستقل ویدیو و صوت از یوتیوب ۱۰۰٪ داخل کروم: دانلود مستقیم (360p + SRT) و ضبط باکیفیت بافر پخش (MSE + ffmpeg.wasm) بدون خطای 403 و بدون برنامه جانبی.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -33,8 +33,7 @@
     "alarms",
     "offscreen",
     "scripting",
-    "sidePanel",
-    "declarativeNetRequestWithHostAccess"
+    "sidePanel"
   ],
   "host_permissions": [
     "https://www.youtube.com/*",
@@ -45,6 +44,16 @@
     "https://i.ytimg.com/*"
   ],
   "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://music.youtube.com/*"
+      ],
+      "js": ["mse_hook.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
     {
       "matches": [
         "https://www.youtube.com/*",

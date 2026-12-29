@@ -3,20 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PULSEFETCH // PURE CHROME HUD</title>
+    <title>PULSEFETCH // MSE + WASM HUD</title>
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
-    <!-- GPU Ambient Layers -->
     <div class="hud-grid" aria-hidden="true"></div>
     <div class="hud-scanlines" aria-hidden="true"></div>
     <div id="sandy-sweep" class="sandy-sweep" aria-hidden="true"></div>
 
     <div class="app">
-      <!-- Hazard Top Stripe -->
       <div class="hazard-stripe" aria-hidden="true"></div>
 
-      <!-- Tactical Header -->
       <header class="header">
         <div class="brand">
           <div class="logo" aria-hidden="true">
@@ -28,8 +25,8 @@
           </div>
           <div class="brand-text">
             <div class="brand-row">
-              <span class="sys-tag ltr">SYS // PURE CHROME</span>
-              <span id="status-pill" class="status-pill online">موتور مرورگر آماده</span>
+              <span class="sys-tag ltr">SYS // MSE + WASM</span>
+              <span id="status-pill" class="status-pill online">بدون خطای 403</span>
             </div>
             <h1 id="brand-title" class="brand-name ltr" data-text="PULSEFETCH">PULSEFETCH</h1>
           </div>
@@ -59,35 +56,19 @@
         </div>
       </header>
 
-      <!-- Manual URL Bar -->
-      <form id="url-form" class="url-bar">
-        <input
-          id="url-input"
-          class="text-input ltr"
-          type="url"
-          placeholder="https://www.youtube.com/watch?v=..."
-          autocomplete="off"
-          spellcheck="false"
-        />
-        <button id="btn-paste" class="btn-ghost btn-sm" type="button" title="چسباندن از کلیپ‌بورد">چسباندن</button>
-        <button id="btn-inspect" class="btn-hazard btn-sm" type="submit">اسکن</button>
-      </form>
-
-      <!-- Toast Notification with GPU Drain Bar -->
       <div id="toast" class="toast hidden" role="status" aria-live="polite">
         <span id="toast-text"></span>
         <div class="toast-bar" aria-hidden="true"></div>
       </div>
 
-      <!-- Numbered Tactical Navigation -->
       <nav class="tabs" role="tablist">
-        <button class="tab active" data-tab="video" role="tab" aria-selected="true">
+        <button class="tab active" data-tab="capture" role="tab" aria-selected="true">
           <span class="tab-idx ltr">01</span>
-          <span>ویدیو</span>
+          <span>بافر HD</span>
         </button>
-        <button class="tab" data-tab="audio" role="tab" aria-selected="false">
+        <button class="tab" data-tab="direct" role="tab" aria-selected="false">
           <span class="tab-idx ltr">02</span>
-          <span>صوت</span>
+          <span>مستقیم</span>
         </button>
         <button class="tab" data-tab="queue" role="tab" aria-selected="false">
           <span class="tab-idx ltr">03</span>
@@ -96,63 +77,61 @@
         </button>
       </nav>
 
-      <!-- Main HUD Content -->
       <main class="content">
-        <!-- Video Hero Telemetry Card -->
-        <section id="video-hero" class="hero hidden">
-          <div class="thumb-wrap">
-            <img id="hero-thumb" class="hero-thumb" alt="" />
-            <span id="hero-duration" class="duration-chip ltr">00:00</span>
+        <!-- Tab 01: Live MSE Capture -->
+        <section id="panel-capture" class="tab-panel">
+          <div id="mse-empty" class="state-box hidden">
+            <span class="state-code ltr">OPEN A YOUTUBE TAB</span>
+            <span class="empty-title">یک تب یوتیوب باز کنید</span>
+            <span class="empty-desc">برای ضبط باکیفیت بدون خطای 403، ویدیو را در یوتیوب باز کنید و روی کیفیت دلخواه (مثلاً 1080p) بگذارید.</span>
           </div>
-          <div class="hero-info">
-            <div id="hero-title" class="hero-title"></div>
-            <div class="hero-meta">
-              <span id="hero-channel" class="hero-channel"></span>
-              <span class="mini-chip ok ltr">WASM-OK</span>
+
+          <div id="mse-card" class="mse-card hidden">
+            <div class="mse-top">
+              <span class="mono-code ltr">MSE-01 // LIVE BUFFER</span>
+              <span id="mse-badge" class="mini-chip ok ltr">READY</span>
+            </div>
+            <div id="mse-title" class="mse-title"></div>
+            <div class="progress-track">
+              <div id="mse-fill" class="progress-fill"></div>
+            </div>
+            <div class="mse-stats ltr">
+              <span id="mse-pct">0%</span>
+              <span id="mse-sizes">V: 0 KB | A: 0 KB</span>
+            </div>
+            <div id="mse-note" class="compat-strip">
+              <span class="mono-code ltr">TIP</span>
+              <span>کیفیت را در پخش‌کننده یوتیوب ثابت نگه دارید (مثلاً 1080p)، سپس ذخیره را بزنید.</span>
+            </div>
+            <div class="toolbar">
+              <div class="segmented-mini" id="container-picker">
+                <button type="button" class="mini-seg active" data-container="mp4">MP4</button>
+                <button type="button" class="mini-seg" data-container="mkv">MKV</button>
+                <button type="button" class="mini-seg" data-container="webm">WEBM</button>
+              </div>
+              <button id="btn-prefer-h264" class="tiny-btn" type="button" title="وقتی فعال است، یوتیوب مستقیماً H.264/AAC (سازگار با WMP تا 1080p) می‌دهد">WMP H.264: ON</button>
+              <button id="btn-mse-reset" class="link-btn muted-link" type="button">پاکسازی بافر</button>
+            </div>
+            <div class="mse-actions">
+              <button id="btn-mse-auto" class="btn-hazard btn-sm" type="button">تکمیل بافر و ذخیره</button>
+              <button id="btn-mse-save" class="btn-ghost btn-sm" type="button">ذخیره بافر فعلی</button>
+              <button id="btn-mse-stop" class="btn-danger-sm hidden" type="button">توقف</button>
+            </div>
+            <div class="mse-actions">
+              <button id="btn-mse-mp3" class="btn-ghost btn-sm" type="button">MP3 320k از بافر</button>
+              <button id="btn-mse-audio" class="btn-ghost btn-sm" type="button">صوت خام از بافر</button>
             </div>
           </div>
         </section>
 
-        <!-- Loading State -->
-        <section id="loading-state" class="state-box hidden">
-          <div class="spinner"></div>
-          <span class="state-code ltr">SCANNING IN BROWSER...</span>
-          <span class="empty-desc">در حال استخراج کیفیت‌ها بدون هیچ برنامه جانبی</span>
-        </section>
-
-        <!-- Empty State -->
-        <section id="empty-state" class="state-box hidden">
-          <span class="state-code ltr">NO TARGET LOCKED</span>
-          <span class="empty-title">لینک یوتیوب شناسایی نشد</span>
-          <span class="empty-desc">یک ویدیو باز کنید یا آدرس آن را در نوار بالا اسکن کنید.</span>
-        </section>
-
-        <!-- Tab 01: Video -->
-        <section id="panel-video" class="tab-panel">
-          <div class="toolbar">
-            <div class="segmented-mini" id="container-picker">
-              <button type="button" class="mini-seg active" data-container="mp4" title="خروجی MP4">MP4</button>
-              <button type="button" class="mini-seg" data-container="mkv" title="خروجی MKV">MKV</button>
-              <button type="button" class="mini-seg" data-container="webm" title="خروجی WEBM">WEBM</button>
-            </div>
-            <select id="subtitle-select" class="select-input" title="زیرنویس همراه ویدیو (SRT)">
-              <option value="">بدون زیرنویس</option>
-            </select>
-          </div>
+        <!-- Tab 02: Direct & Subtitles -->
+        <section id="panel-direct" class="tab-panel hidden">
           <div class="compat-strip">
-            <span class="mono-code ltr">DIRECT / WASM</span>
-            <span id="container-hint">کیفیت‌های ترکیبی مستقیم دانلود می‌شوند و 1080p/4K با ffmpeg.wasm داخلی ترکیب می‌گردند.</span>
+            <span class="mono-code ltr">NO 403</span>
+            <span>جریان‌های مستقیم (مثل 360p) و زیرنویس‌های عمومی (SRT) با سرعت کامل کروم دانلود می‌شوند.</span>
           </div>
-          <div id="video-list" class="format-list"></div>
-        </section>
-
-        <!-- Tab 02: Audio -->
-        <section id="panel-audio" class="tab-panel hidden">
-          <div class="compat-strip">
-            <span class="mono-code ltr">AUDIO</span>
-            <span>M4A و OPUS مستقیم و آنی؛ MP3 / FLAC / WAV با موتور داخلی ffmpeg.wasm داخل کروم.</span>
-          </div>
-          <div id="audio-list" class="format-list"></div>
+          <div id="direct-video-list" class="format-list"></div>
+          <div id="direct-sub-list" class="format-list"></div>
         </section>
 
         <!-- Tab 03: Queue -->
@@ -165,13 +144,12 @@
         </section>
       </main>
 
-      <!-- Bottom Telemetry Footer -->
       <footer class="hud-footer">
         <span class="mono-code ltr">100% BROWSER-ONLY</span>
         <span class="footer-sep">//</span>
         <span class="mono-code ltr" id="footer-mode">NIGHT CITY</span>
         <span class="footer-sep">//</span>
-        <span class="mono-code ltr">FFMPEG.WASM</span>
+        <span class="mono-code ltr">MSE + WASM</span>
       </footer>
     </div>
 

@@ -1298,3 +1298,60 @@ select:focus-visible {
 .progress-fill.paused {
   background: var(--yellow);
 }
+
+/* === v3.1 MSE Live Buffer Capture Card === */
+.mse-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--yellow);
+  clip-path: var(--cut-md);
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mse-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mse-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-strong);
+  line-height: 1.4;
+}
+
+.mse-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.mse-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.mse-actions > button {
+  flex: 1;
+}
+
+.btn-danger-sm {
+  height: 33px;
+  padding: 0 10px;
+  clip-path: var(--cut-sm);
+  border: 1px solid var(--crimson);
+  background: var(--crimson-soft);
+  color: var(--crimson);
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}

@@ -1,19 +1,15 @@
 (() => {
   "use strict";
 
-  const CONTAINER_HINTS = {
-    mp4: "MP4: سریع‌ترین سازگاری (اگر کدک VP9/Opus باشد خودکار به MKV تغییر می‌کند).",
-    mkv: "MKV: بهترین گزینه برای ترکیب بدون افت هر کدکی (AV1/VP9/H.264).",
-    webm: "WEBM: مناسب برای جریان‌های اصلی VP9/AV1 و Opus یوتیوب.",
-  };
-
   const state = {
-    currentInfo: null,
+    activeTab: "capture",
+    activeChromeTabId: null,
+    activeChromeTabUrl: "",
     selectedContainer: "mp4",
-    activeTab: "video",
     fxEnabled: true,
     jobs: [],
-    queueTimer: null,
+    currentInfo: null,
+    pollTimer: null,
     toastTimer: null,
   };
 
@@ -33,9 +29,32 @@
           resolve({ ok: false, error: chrome.runtime.lastError.message });
           return;
         }
-        resolve(resp || { ok: false, error: "پاسخی از موتور پس‌زمینه دریافت نشد." });
+        resolve(resp || { ok: false, error: "پاسخی دریافت نشد." });
       });
     });
+  }
+
+  function sendTabMsg(tabId, message) {
+    return new Promise((resolve) => {
+      if (!tabId) {
+        resolve({ ok: false });
+        return;
+      }
+      chrome.tabs.sendMessage(tabId, message, (resp) => {
+        if (chrome.runtime.lastError) {
+          resolve({ ok: false });
+          return;
+        }
+        resolve(resp || { ok: false });
+      });
+    });
+  }
+
+  function formatBytes(bytes) {
+    if (!bytes || bytes <= 0) return "0 KB";
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
   }
 
   function triggerSandevistan() {
@@ -68,51 +87,6 @@
     state.toastTimer = setTimeout(() => toast.classList.add("hidden"), 3200);
   }
 
-  function formatBytes(bytes) {
-    if (!bytes || bytes <= 0) return "نامشخص";
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-    if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-  }
-
-  function formatDuration(sec) {
-    if (!sec || sec <= 0) return "LIVE";
-    const h = Math.floor(sec / 3600);
-    const m = Math.floor((sec % 3600) / 60);
-    const s = Math.floor(sec % 60);
-    if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  }
-
-  function formatSpeed(bps) {
-    if (!bps || bps <= 0) return "";
-    if (bps < 1024 * 1024) return `${(bps / 1024).toFixed(0)} KB/s`;
-    return `${(bps / (1024 * 1024)).toFixed(2)} MB/s`;
-  }
-
-  function formatEta(sec) {
-    if (sec === null || sec === undefined || sec < 0) return "";
-    if (sec === 0) return "0s";
-    if (sec < 60) return `${sec}s`;
-    return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
-  }
-
-  function isLikelyYouTubeUrl(raw) {
-    if (!raw) return false;
-    try {
-      const u = new URL(raw);
-      return [
-        "youtube.com",
-        "www.youtube.com",
-        "m.youtube.com",
-        "music.youtube.com",
-        "youtu.be",
-      ].includes(u.hostname.toLowerCase());
-    } catch {
-      return false;
-    }
-  }
-
   async function applySavedPreferences() {
     const stored = await chrome.storage.local.get(["theme", "fxEnabled"]);
     const theme = stored.theme === "light" ? "light" : "dark";
@@ -121,28 +95,8 @@
 
     state.fxEnabled = stored.fxEnabled !== false;
     document.documentElement.setAttribute("data-fx", state.fxEnabled ? "on" : "off");
-    const fxBtn = $("btn-fx");
-    fxBtn.classList.toggle("fx-active", state.fxEnabled);
-    fxBtn.setAttribute("aria-pressed", String(state.fxEnabled));
-  }
-
-  async function toggleTheme() {
-    const current = document.documentElement.getAttribute("data-theme") || "dark";
-    const next = current === "dark" ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    $("footer-mode").textContent = next === "light" ? "CORP LIGHT" : "NIGHT CITY";
-    await chrome.storage.local.set({ theme: next });
-    triggerSandevistan();
-  }
-
-  async function toggleFx() {
-    state.fxEnabled = !state.fxEnabled;
-    document.documentElement.setAttribute("data-fx", state.fxEnabled ? "on" : "off");
-    const fxBtn = $("btn-fx");
-    fxBtn.classList.toggle("fx-active", state.fxEnabled);
-    fxBtn.setAttribute("aria-pressed", String(state.fxEnabled));
-    await chrome.storage.local.set({ fxEnabled: state.fxEnabled });
-    showToast(state.fxEnabled ? "Sandevistan FX فعال شد" : "Sandevistan FX خاموش شد", "ok");
+    $("btn-fx").classList.toggle("fx-active", state.fxEnabled);
+    $("btn-fx").setAttribute("aria-pressed", String(state.fxEnabled));
   }
 
   function switchTab(tabName) {
@@ -153,98 +107,130 @@
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-selected", String(active));
     });
-    $("panel-video").classList.toggle("hidden", tabName !== "video");
-    $("panel-audio").classList.toggle("hidden", tabName !== "audio");
+    $("panel-capture").classList.toggle("hidden", tabName !== "capture");
+    $("panel-direct").classList.toggle("hidden", tabName !== "direct");
     $("panel-queue").classList.toggle("hidden", tabName !== "queue");
-
-    const showHero = Boolean(state.currentInfo) && tabName !== "queue";
-    $("video-hero").classList.toggle("hidden", !showHero);
-    if (tabName === "queue") {
-      $("loading-state").classList.add("hidden");
-      $("empty-state").classList.add("hidden");
-      refreshJobs();
-    } else if (!state.currentInfo) {
-      $("empty-state").classList.remove("hidden");
-    }
+    if (tabName === "queue") refreshJobs();
+    if (tabName === "capture") refreshMseStatus();
   }
 
-  function renderHero(info) {
-    $("hero-thumb").src = info.thumbnail || "";
-    $("hero-duration").textContent = formatDuration(info.duration);
-    $("hero-title").textContent = info.title || "بدون عنوان";
-    $("hero-channel").textContent = info.channel || "";
+  function isYouTubeVideoUrl(url) {
+    if (!url) return false;
+    return /youtube\.com\/(watch|shorts|live)|youtu\.be\//.test(url);
   }
 
-  function renderSubtitles(subtitles) {
-    const select = $("subtitle-select");
-    select.replaceChildren();
-    const emptyOpt = el("option", "", "بدون زیرنویس");
-    emptyOpt.value = "";
-    select.appendChild(emptyOpt);
-    for (const sub of subtitles || []) {
-      const opt = document.createElement("option");
-      opt.value = sub.code;
-      opt.textContent = sub.auto ? `${sub.label} (خودکار)` : sub.label;
-      select.appendChild(opt);
-    }
-  }
-
-  function renderVideoFormats(info) {
-    const list = $("video-list");
-    list.replaceChildren();
-    const formats = info.video_formats || [];
-    if (!formats.length) {
-      list.appendChild(el("div", "state-box", "کیفیت ویدیویی مستقیمی برای این لینک پیدا نشد."));
+  async function refreshMseStatus() {
+    if (!isYouTubeVideoUrl(state.activeChromeTabUrl)) {
+      $("mse-empty").classList.remove("hidden");
+      $("mse-card").classList.add("hidden");
       return;
     }
 
-    formats.forEach((fmt, idx) => {
-      const card = el("div", "format-card");
-      card.style.animationDelay = `${Math.min(idx * 26, 200)}ms`;
+    const res = await sendTabMsg(state.activeChromeTabId, { type: "PF_TAB_MSE_STATUS" });
+    if (!res.ok || !res.status) {
+      $("mse-empty").classList.remove("hidden");
+      $("mse-card").classList.add("hidden");
+      return;
+    }
 
-      const main = el("div", "fmt-main");
-      const top = el("div", "fmt-top");
-      const resLabel = fmt.fps >= 50 ? `${fmt.label}${fmt.fps}` : fmt.label;
-      top.appendChild(el("span", "fmt-res", resLabel));
-      top.appendChild(el("span", `tag ${fmt.height >= 1080 ? "hd" : ""}`, fmt.tier));
-      if (fmt.hdr) top.appendChild(el("span", "tag hdr", "HDR"));
-      if (fmt.codec) top.appendChild(el("span", "tag", fmt.codec));
-      top.appendChild(el("span", "tag", fmt.is_progressive ? "DIRECT" : "WASM"));
+    const s = res.status;
+    $("mse-empty").classList.add("hidden");
+    $("mse-card").classList.remove("hidden");
+    $("mse-title").textContent = s.title || "YouTube Video";
+    $("mse-fill").style.transform = `scaleX(${Math.max(0, Math.min(1, (s.bufferedPct || 0) / 100)).toFixed(4)})`;
+    $("mse-pct").textContent = `${s.resolutionLabel || "—"} · ${s.bufferedPct}%`;
+    $("mse-sizes").textContent = `V: ${formatBytes(s.videoBytes)} (${s.videoExt}) | A: ${formatBytes(s.audioBytes)} (${s.audioExt})`;
 
-      const subText = `حجم تقریبی: ${formatBytes(fmt.filesize_bytes)}${fmt.requires_merge ? " · ترکیب خودکار" : " · مستقیم"}`;
-      main.append(top, el("div", "fmt-sub", subText));
+    const badge = $("mse-badge");
+    badge.textContent = s.drmBlocked ? "DRM" : s.autoBuffering ? "BUFFERING" : s.videoReady ? (s.resolutionLabel || "READY") : "WAIT";
+    badge.className = `mini-chip ltr ${s.drmBlocked ? "warn" : "ok"}`;
 
-      const btn = el("button", "dl-btn", "دانلود");
-      btn.type = "button";
-      btn.addEventListener("click", () => startDownload("video", fmt.id, btn));
-      card.append(main, btn);
-      list.appendChild(card);
-    });
+    $("btn-mse-stop").classList.toggle("hidden", !s.autoBuffering);
+    const h264Btn = $("btn-prefer-h264");
+    if (h264Btn) {
+      h264Btn.textContent = s.preferH264 ? "WMP H.264: ON" : "4K VP9/AV1";
+      h264Btn.dataset.enabled = s.preferH264 ? "1" : "0";
+    }
+    $("btn-mse-auto").disabled = s.drmBlocked || s.autoBuffering;
+    $("btn-mse-save").disabled = s.drmBlocked || !s.videoReady;
+    $("btn-mse-mp3").disabled = s.drmBlocked || !s.audioReady;
+    $("btn-mse-audio").disabled = s.drmBlocked || !s.audioReady;
+
+    const noteSpan = $("mse-note").querySelector("span:last-child");
+    if (s.drmBlocked) {
+      noteSpan.textContent = "این ویدیو دارای محافظت DRM است و ضبط نمی‌شود.";
+    } else if (s.videoCapped) {
+      noteSpan.textContent = "سقف ایمن RAM (350 MB) پر شد — بافر فعلی آماده ذخیره است.";
+    } else if (s.qualityResets > 0) {
+      noteSpan.textContent = "تغییر کیفیت تشخیص داده شد و بافر بازنشانی شد. کیفیت را روی مقدار ثابت بگذارید.";
+    } else if (s.autoBuffering) {
+      noteSpan.textContent = "در حال تکمیل بی‌صدای بافر... در پایان به‌صورت خودکار ترکیب و ذخیره می‌شود.";
+    } else if (!s.videoReady && s.diag) {
+      noteSpan.textContent = `منتظر بافر پخش (SB:${s.diag.sourceBuffers} APP:${s.diag.totalAppends} NoMeta:${s.diag.skippedNoMeta} NoInit:${s.diag.skippedNoInit})${s.diag.lastError ? ` · ERR: ${s.diag.lastError}` : ""}`;
+    } else {
+      const cLabel = [s.videoCodec, s.audioCodec].filter(Boolean).join("/");
+      const wmpStatus = s.wmpNative
+        ? "سازگار مستقیم با Windows Media Player (سریع · بدون تبدیل)"
+        : "کدک فعلی VP9/AV1 است؛ در MP4 خودکار به H.264 تبدیل می‌شود (برای سرعت بیشتر، تب را یک‌بار Refresh بزنید تا H.264 بگیرد).";
+      noteSpan.textContent = cLabel ? `${cLabel} · ${wmpStatus}` : wmpStatus;
+    }
   }
 
-  function renderAudioFormats(info) {
-    const list = $("audio-list");
-    list.replaceChildren();
+  async function loadDirectFormats() {
+    const vList = $("direct-video-list");
+    const sList = $("direct-sub-list");
+    vList.replaceChildren();
+    sList.replaceChildren();
+    if (!isYouTubeVideoUrl(state.activeChromeTabUrl)) {
+      vList.appendChild(el("div", "state-box", "ابتدا یک صفحه ویدیوی یوتیوب باز کنید."));
+      return;
+    }
 
-    (info.audio_formats || []).forEach((fmt, idx) => {
-      const card = el("div", `format-card ${fmt.available ? "" : "disabled"}`);
-      card.style.animationDelay = `${Math.min(idx * 26, 180)}ms`;
+    const res = await sendMsg({ type: "PF_FORMATS", url: state.activeChromeTabUrl });
+    if (!res.ok || !res.data || !res.data.data) return;
+    const info = res.data.data;
+    state.currentInfo = info;
 
+    for (const fmt of info.video_formats || []) {
+      const card = el("div", "format-card");
       const main = el("div", "fmt-main");
       const top = el("div", "fmt-top");
-      top.appendChild(el("span", "fmt-res", fmt.label));
-      if (fmt.badge) top.appendChild(el("span", "tag", fmt.badge));
-      top.appendChild(el("span", "tag", fmt.needs_ffmpeg ? "WASM" : "DIRECT"));
-
+      top.append(el("span", "fmt-res", fmt.label), el("span", "tag", "DIRECT"), el("span", "tag", fmt.codec));
       main.append(top, el("div", "fmt-sub", `حجم تقریبی: ${formatBytes(fmt.filesize_bytes)}`));
-
-      const btn = el("button", "dl-btn", fmt.available ? "استخراج صوت" : "غیرفعال");
+      const btn = el("button", "dl-btn", "دانلود فوری");
       btn.type = "button";
-      btn.disabled = !fmt.available;
-      btn.addEventListener("click", () => startDownload("audio", fmt.id, btn));
+      btn.addEventListener("click", async () => {
+        const dl = await sendMsg({ type: "PF_DOWNLOAD", payload: { url: info.url, info, mode: "video", format_id: fmt.id } });
+        if (dl.ok) {
+          showToast("دانلود مستقیم آغاز شد!", "ok");
+          switchTab("queue");
+        } else {
+          showToast(dl.error || "خطا", "err");
+        }
+      });
       card.append(main, btn);
-      list.appendChild(card);
-    });
+      vList.appendChild(card);
+    }
+
+    if (!(info.video_formats || []).length) {
+      vList.appendChild(el("div", "state-box", "برای این ویدیو لینک مستقیم 360p موجود نیست؛ از تب «01 بافر HD» استفاده کنید."));
+    }
+
+    for (const sub of (info.subtitles || []).slice(0, 6)) {
+      const card = el("div", "format-card");
+      const main = el("div", "fmt-main");
+      const top = el("div", "fmt-top");
+      top.append(el("span", "fmt-res", `${sub.code.toUpperCase()} · SRT`), el("span", "tag", sub.auto ? "AUTO" : "SUB"));
+      main.append(top, el("div", "fmt-sub", sub.label));
+      const btn = el("button", "dl-btn", "دانلود زیرنویس");
+      btn.type = "button";
+      btn.addEventListener("click", async () => {
+        const dl = await sendMsg({ type: "PF_DOWNLOAD", payload: { url: info.url, info, mode: "subtitle", subtitle_lang: sub.code } });
+        showToast(dl.ok ? `زیرنویس ${sub.code} ذخیره شد!` : (dl.error || "خطا"), dl.ok ? "ok" : "err");
+      });
+      card.append(main, btn);
+      sList.appendChild(card);
+    }
   }
 
   function buildVuMeter(pct, status) {
@@ -264,185 +250,54 @@
   }
 
   function renderJobs() {
-    const badge = $("queue-badge");
     const activeCount = state.jobs.filter(
       (j) => j.status === "queued" || j.status === "downloading" || j.status === "processing"
     ).length;
-
-    if (activeCount > 0) {
-      badge.textContent = String(activeCount);
-      badge.classList.remove("hidden");
-    } else {
-      badge.classList.add("hidden");
-    }
-
-    $("queue-summary").textContent = state.jobs.length
-      ? `${state.jobs.length} TOTAL // ${activeCount} ACTIVE`
-      : "QUEUE EMPTY";
+    const badge = $("queue-badge");
+    badge.textContent = String(activeCount);
+    badge.classList.toggle("hidden", activeCount === 0);
+    $("queue-summary").textContent = state.jobs.length ? `${state.jobs.length} TOTAL // ${activeCount} ACTIVE` : "QUEUE EMPTY";
 
     const list = $("queue-list");
     list.replaceChildren();
-
     if (!state.jobs.length) {
-      const empty = el("div", "state-box");
-      empty.append(
-        el("span", "state-code ltr", "STANDBY"),
-        el("span", "empty-title", "صف دانلود خالی است"),
-        el("span", "empty-desc", "یک کیفیت ویدیویی یا صوتی را برای دانلود داخل کروم انتخاب کنید.")
-      );
-      list.appendChild(empty);
+      list.appendChild(el("div", "state-box", "صف دانلود خالی است."));
       return;
     }
 
     for (const job of state.jobs) {
       const card = el("div", `job-card ${job.status}`);
       const head = el("div", "job-head");
-      head.append(
-        el("div", "job-title", job.title || job.video_id),
-        el("span", "job-quality ltr", job.quality_label || "")
-      );
-
+      head.append(el("div", "job-title", job.title || job.video_id), el("span", "job-quality ltr", job.quality_label || ""));
       const pct = Math.max(0, Math.min(100, Number(job.percent) || 0));
-      const vu = buildVuMeter(pct, job.status);
       const track = el("div", "progress-track");
       const fill = el("div", `progress-fill ${job.status}`);
       fill.style.transform = `scaleX(${(pct / 100).toFixed(4)})`;
       track.appendChild(fill);
 
       const foot = el("div", "job-foot");
-      const metaParts = [job.stage_label || job.status];
-      if (job.status === "downloading" || job.status === "processing") {
-        metaParts.push(`${pct.toFixed(1)}%`);
-        const spd = formatSpeed(job.speed_bps);
-        if (spd) metaParts.push(spd);
-        const eta = formatEta(job.eta_seconds);
-        if (eta) metaParts.push(`ETA ${eta}`);
-      } else if (job.status === "completed") {
-        metaParts.push("100%");
-      }
-
       const actions = el("div", "job-actions");
-      if (job.status === "downloading" || job.status === "queued" || job.status === "processing") {
-        if (job.engine === "direct" && job.chrome_download_id) {
-          const pauseBtn = el("button", "tiny-btn", "توقف");
-          pauseBtn.type = "button";
-          pauseBtn.addEventListener("click", async () => {
-            await sendMsg({ type: "PF_PAUSE", jobId: job.id });
-            refreshJobs();
-          });
-          actions.appendChild(pauseBtn);
-        }
-        const cancelBtn = el("button", "tiny-btn", "لغو");
-        cancelBtn.type = "button";
-        cancelBtn.addEventListener("click", async () => {
-          await sendMsg({ type: "PF_CANCEL", jobId: job.id });
-          refreshJobs();
-        });
-        actions.appendChild(cancelBtn);
-      } else if (job.status === "paused") {
-        const resumeBtn = el("button", "tiny-btn", "ادامه");
-        resumeBtn.type = "button";
-        resumeBtn.addEventListener("click", async () => {
-          await sendMsg({ type: "PF_RESUME", jobId: job.id });
-          refreshJobs();
-        });
-        const cancelBtn = el("button", "tiny-btn", "لغو");
-        cancelBtn.type = "button";
-        cancelBtn.addEventListener("click", async () => {
-          await sendMsg({ type: "PF_CANCEL", jobId: job.id });
-          refreshJobs();
-        });
-        actions.append(resumeBtn, cancelBtn);
-      } else if (job.status === "completed") {
+      if (job.status === "completed") {
         const openBtn = el("button", "tiny-btn", "نمایش فایل");
         openBtn.type = "button";
-        openBtn.addEventListener("click", () => {
-          sendMsg({ type: "PF_OPEN_FOLDER", downloadId: job.chrome_download_id || null });
-        });
-        const rmBtn = el("button", "tiny-btn", "×");
-        rmBtn.type = "button";
-        rmBtn.addEventListener("click", async () => {
-          await sendMsg({ type: "PF_REMOVE", jobId: job.id });
-          refreshJobs();
-        });
-        actions.append(openBtn, rmBtn);
-      } else {
-        const rmBtn = el("button", "tiny-btn", "حذف");
-        rmBtn.type = "button";
-        rmBtn.addEventListener("click", async () => {
-          await sendMsg({ type: "PF_REMOVE", jobId: job.id });
-          refreshJobs();
-        });
-        actions.appendChild(rmBtn);
+        openBtn.addEventListener("click", () => sendMsg({ type: "PF_OPEN_FOLDER", downloadId: job.chrome_download_id || null }));
+        actions.appendChild(openBtn);
+      } else if (job.status === "downloading" || job.status === "processing") {
+        const cancelBtn = el("button", "tiny-btn", "لغو");
+        cancelBtn.type = "button";
+        cancelBtn.addEventListener("click", async () => { await sendMsg({ type: "PF_CANCEL", jobId: job.id }); refreshJobs(); });
+        actions.appendChild(cancelBtn);
       }
+      const rmBtn = el("button", "tiny-btn", "×");
+      rmBtn.type = "button";
+      rmBtn.addEventListener("click", async () => { await sendMsg({ type: "PF_REMOVE", jobId: job.id }); refreshJobs(); });
+      actions.appendChild(rmBtn);
 
-      foot.append(el("span", "", metaParts.join(" · ")), actions);
-      card.append(head, vu, track, foot);
+      foot.append(el("span", "", `${job.stage_label || job.status} (${pct.toFixed(0)}%)`), actions);
+      card.append(head, buildVuMeter(pct, job.status), track, foot);
       if (job.error) card.appendChild(el("div", "job-error", job.error));
       list.appendChild(card);
     }
-  }
-
-  async function inspectUrl(rawUrl, forceRefresh = false) {
-    const url = (rawUrl || "").trim();
-    if (!url) return;
-    $("url-input").value = url;
-
-    triggerSandevistan();
-    $("empty-state").classList.add("hidden");
-    $("video-hero").classList.add("hidden");
-    $("loading-state").classList.remove("hidden");
-    $("video-list").replaceChildren();
-    $("audio-list").replaceChildren();
-
-    const res = await sendMsg({ type: "PF_FORMATS", url, forceRefresh });
-    $("loading-state").classList.add("hidden");
-
-    if (!res.ok) {
-      state.currentInfo = null;
-      $("empty-state").classList.remove("hidden");
-      showToast(res.error || "خطا در اسکن لینک.", "err");
-      return;
-    }
-
-    state.currentInfo = res.data.data;
-    renderHero(state.currentInfo);
-    renderSubtitles(state.currentInfo.subtitles);
-    renderVideoFormats(state.currentInfo);
-    renderAudioFormats(state.currentInfo);
-    if (state.activeTab !== "queue") $("video-hero").classList.remove("hidden");
-  }
-
-  async function startDownload(mode, formatId, buttonEl) {
-    if (!state.currentInfo) return;
-    const prevText = buttonEl.textContent;
-    buttonEl.disabled = true;
-    buttonEl.textContent = "در حال شروع...";
-
-    const res = await sendMsg({
-      type: "PF_DOWNLOAD",
-      payload: {
-        url: state.currentInfo.url,
-        info: state.currentInfo,
-        mode,
-        format_id: formatId,
-        container: state.selectedContainer,
-        subtitle_lang: mode === "video" ? $("subtitle-select").value || null : null,
-      },
-    });
-
-    buttonEl.disabled = false;
-    buttonEl.textContent = prevText;
-
-    if (!res.ok) {
-      showToast(res.error || "خطا در شروع دانلود.", "err");
-      return;
-    }
-
-    triggerSandevistan();
-    showToast("دانلود داخل کروم آغاز شد!", "ok");
-    await refreshJobs();
-    switchTab("queue");
   }
 
   async function refreshJobs() {
@@ -453,39 +308,25 @@
     }
   }
 
-  function startQueuePolling() {
-    clearInterval(state.queueTimer);
-    state.queueTimer = setInterval(() => {
-      if (!document.hidden) refreshJobs();
-    }, 1000);
-  }
-
   function bindEvents() {
     $("btn-sidepanel").addEventListener("click", async () => {
       await sendMsg({ type: "PF_OPEN_SIDEPANEL" });
       window.close();
     });
-    $("btn-fx").addEventListener("click", toggleFx);
-    $("btn-theme").addEventListener("click", toggleTheme);
+    $("btn-fx").addEventListener("click", async () => {
+      state.fxEnabled = !state.fxEnabled;
+      document.documentElement.setAttribute("data-fx", state.fxEnabled ? "on" : "off");
+      $("btn-fx").classList.toggle("fx-active", state.fxEnabled);
+      await chrome.storage.local.set({ fxEnabled: state.fxEnabled });
+    });
+    $("btn-theme").addEventListener("click", async () => {
+      const next = (document.documentElement.getAttribute("data-theme") || "dark") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      $("footer-mode").textContent = next === "light" ? "CORP LIGHT" : "NIGHT CITY";
+      await chrome.storage.local.set({ theme: next });
+      triggerSandevistan();
+    });
     $("btn-folder").addEventListener("click", () => sendMsg({ type: "PF_OPEN_FOLDER" }));
-
-    $("btn-paste").addEventListener("click", async () => {
-      try {
-        const text = await navigator.clipboard.readText();
-        if (text) {
-          $("url-input").value = text.trim();
-          if (isLikelyYouTubeUrl(text.trim())) inspectUrl(text.trim());
-        }
-      } catch {
-        $("url-input").focus();
-        showToast("از Ctrl+V برای چسباندن لینک استفاده کنید.", "err");
-      }
-    });
-
-    $("url-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      inspectUrl($("url-input").value);
-    });
 
     document.querySelectorAll(".tab").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -495,8 +336,49 @@
       btn.addEventListener("click", () => {
         state.selectedContainer = btn.dataset.container;
         document.querySelectorAll(".mini-seg").forEach((b) => b.classList.toggle("active", b === btn));
-        $("container-hint").textContent = CONTAINER_HINTS[state.selectedContainer] || "";
       });
+    });
+
+    $("btn-mse-auto").addEventListener("click", async () => {
+      await sendTabMsg(state.activeChromeTabId, { type: "PF_TAB_MSE_EXPORT", format: "video", container: state.selectedContainer, autoBuffer: true });
+      showToast("تکمیل بی‌صدای بافر آغاز شد...", "ok");
+      refreshMseStatus();
+    });
+    $("btn-mse-save").addEventListener("click", async () => {
+      await sendTabMsg(state.activeChromeTabId, { type: "PF_TAB_MSE_EXPORT", format: "video", container: state.selectedContainer, autoBuffer: false });
+      showToast("در حال ترکیب بافر در ffmpeg.wasm...", "ok");
+      switchTab("queue");
+    });
+    $("btn-mse-stop").addEventListener("click", async () => {
+      await sendTabMsg(state.activeChromeTabId, { type: "PF_TAB_MSE_STOP" });
+      refreshMseStatus();
+    });
+    $("btn-mse-reset").addEventListener("click", async () => {
+      await sendTabMsg(state.activeChromeTabId, { type: "PF_TAB_MSE_RESET" });
+      showToast("بافر پاکسازی شد.", "ok");
+      refreshMseStatus();
+    });
+    $("btn-prefer-h264").addEventListener("click", async () => {
+      const btn = $("btn-prefer-h264");
+      const next = btn.dataset.enabled !== "1";
+      await sendTabMsg(state.activeChromeTabId, { type: "PF_TAB_SET_PREFER_H264", enabled: next });
+      showToast(
+        next
+          ? "حالت WMP H.264 فعال شد — تب یوتیوب را Refresh بزنید تا H.264 بگیرد."
+          : "حالت 4K VP9/AV1 فعال شد — تب یوتیوب را Refresh بزنید.",
+        "ok"
+      );
+      refreshMseStatus();
+    });
+    $("btn-mse-mp3").addEventListener("click", async () => {
+      await sendTabMsg(state.activeChromeTabId, { type: "PF_TAB_MSE_EXPORT", format: "mp3-320", container: "mp3", autoBuffer: false });
+      showToast("در حال تبدیل صوت بافرشده به MP3...", "ok");
+      switchTab("queue");
+    });
+    $("btn-mse-audio").addEventListener("click", async () => {
+      await sendTabMsg(state.activeChromeTabId, { type: "PF_TAB_MSE_EXPORT", format: "audio-direct", container: "m4a", autoBuffer: false });
+      showToast("در حال ذخیره صوت خام...", "ok");
+      switchTab("queue");
     });
 
     $("btn-clear-done").addEventListener("click", async () => {
@@ -511,17 +393,22 @@
     }
     await applySavedPreferences();
     bindEvents();
-    await refreshJobs();
-    startQueuePolling();
 
     const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    const tabUrl = activeTab && activeTab.url ? activeTab.url : "";
-    if (isLikelyYouTubeUrl(tabUrl)) {
-      $("url-input").value = tabUrl;
-      await inspectUrl(tabUrl);
-    } else {
-      $("empty-state").classList.remove("hidden");
+    if (activeTab) {
+      state.activeChromeTabId = activeTab.id;
+      state.activeChromeTabUrl = activeTab.url || "";
     }
+
+    await refreshMseStatus();
+    await loadDirectFormats();
+    await refreshJobs();
+
+    state.pollTimer = setInterval(() => {
+      if (document.hidden) return;
+      if (state.activeTab === "capture") refreshMseStatus();
+      else if (state.activeTab === "queue") refreshJobs();
+    }, 800);
   }
 
   init();
